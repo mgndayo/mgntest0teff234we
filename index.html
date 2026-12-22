@@ -7,26 +7,40 @@
 <meta name="claude:search" content="にんじんをビニール袋に押し込む詰め放題ゲーム。大きさや曲がり方が違うにんじんをドラッグして詰め、袋が破れる前に完成させて得点を競う。carrot stuffing game.">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#ffe14a;--ink:#2a1b0c;--red:#d5231b;--card:#fffdf2;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+:root{color-scheme:light;--bg:#ffe14a;--ink:#2a1b0c;--red:#d5231b;--card:#fffdf2;box-sizing:border-box}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#231d10;--ink:#ffeeb0;--red:#ff6b57;--card:#362d18}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#231d10;--ink:#ffeeb0;--red:#ff6b57;--card:#362d18}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'Dela Gothic One',sans-serif;display:flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none;min-height:100dvh}
-header{width:min(360px,94vw);display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'Dela Gothic One',sans-serif;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  user-select:none;
+  -webkit-user-select:none;
+  min-height:100dvh;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) 0 calc(env(safe-area-inset-bottom,0px) + 32px);
+}
+header{width:min(360px,94vw);display:flex;justify-content:space-between;align-items:center;gap:8px}
 h1{font-size:20px;color:var(--red);margin:0}
 .header-right{display:flex;align-items:center;gap:8px}
 #score{font-size:28px}
-canvas{width:min(360px,94vw,calc((100vh - 170px)*.6));touch-action:none;background:var(--card);border:3px solid var(--ink);border-radius:8px;margin:6px 0}
-.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+canvas{width:min(360px,94vw,calc((100dvh - 220px)*.6));touch-action:none;background:var(--card);border:3px solid var(--ink);border-radius:8px;margin:6px 0}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:2px}
 button{font:inherit;font-size:16px;background:var(--red);color:var(--card);border:0;border-radius:99px;padding:10px 28px;cursor:pointer}
 button.sec{background:transparent;color:var(--ink);border:2px solid var(--ink);padding:8px 16px;font-size:13px}
 button:disabled{opacity:.5;cursor:not-allowed}
-p{font-size:12px;margin:6px 12px;text-align:center}
+p{font-size:12px;margin:6px 12px 0;text-align:center}
 
-/* ランキング・登録モーダル（index.html 参考） */
+/* ランキング・登録・確認モーダル（index.html 参考） */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
 .modal.open{display:flex}
 .sheet{width:min(360px,94vw);max-height:85dvh;overflow-y:auto;background:var(--card);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:18px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.25)}
 .sheet h2{margin:0 0 10px;font-size:20px;color:var(--red)}
+.confirm-text{margin:6px 0 14px;font-size:14px;line-height:1.6}
+.confirm-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .tabs{display:flex;gap:6px;justify-content:center;margin:8px 0 12px}
 .tab{padding:6px 14px;font-size:12px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink)}
 .tab.active{background:var(--ink);color:var(--card)}
@@ -52,10 +66,22 @@ p{font-size:12px;margin:6px 12px;text-align:center}
 </header>
 <canvas id="c" width="720" height="1200" aria-label="ゲーム画面"></canvas>
 <div class="controls">
-  <button id="btn" type="button">完成！</button>
+  <button id="btn" type="button">お買い上げ</button>
   <button class="sec" id="regModalBtn" type="button" style="display:none;">記録を登録</button>
 </div>
 <p>にんじんをつかんで袋へぐいぐい。<span id="best"></span></p>
+
+<!-- お買い上げ確認モーダル -->
+<div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="sheet">
+    <h2 id="confirmTitle">お買い上げしますか？</h2>
+    <div class="confirm-text" id="confirmText">現在 0点（0本）で確定します。</div>
+    <div class="confirm-actions">
+      <button id="confirmOkBtn" type="button">お買い上げする</button>
+      <button class="sec" id="confirmCancelBtn" type="button">やめる</button>
+    </div>
+  </div>
+</div>
 
 <!-- ランキング表示モーダル -->
 <div class="modal" id="rankModal" role="dialog" aria-modal="true" aria-labelledby="rankTitle">
@@ -168,7 +194,9 @@ async function submitScore(name, score, carrotCount) {
   return { online: true };
 }
 
-// ---- ランキングUI制御 ----
+// ---- ランキング・確認UI制御 ----
+const confirmModal = document.getElementById('confirmModal');
+const confirmText = document.getElementById('confirmText');
 const rankModal = document.getElementById('rankModal');
 const regModal = document.getElementById('regModal');
 const rankList = document.getElementById('rankList');
@@ -290,7 +318,7 @@ function reset() {
   carrots = []; nodes = makeNodes(); next = makeCarrot(); grab = null; over = false; wait = 0; msg = '';
   pendingScore = null;
   regModalBtn.style.display = 'none';
-  btn.textContent = '完成！'; showBest();
+  btn.textContent = 'お買い上げ'; showBest();
 }
 function finish(torn) {
   over = true; grab = null;
@@ -311,6 +339,17 @@ function finish(torn) {
   }
   btn.textContent = 'もう一回'; showBest();
 }
+function openConfirmDialog() {
+  if (over) return;
+  const count = carrots.filter(inBag).length;
+  confirmText.textContent = `現在 ${score}点（${count}本）で確定します。`;
+  confirmModal.classList.add('open');
+}
+document.getElementById('confirmCancelBtn').onclick = () => confirmModal.classList.remove('open');
+document.getElementById('confirmOkBtn').onclick = () => {
+  confirmModal.classList.remove('open');
+  if (!over) finish(false);
+};
 function shape(c) {
   let cx = 0, cy = 0, s = 0, k = 0;
   for (const a of c.p) { cx += a.x / 7; cy += a.y / 7; }
@@ -364,7 +403,7 @@ function step() {
   for (const n of nodes) {
     n.x += (n.rx - n.x) * .05; n.y += (n.ry - n.y) * .05; n.d = Math.max(0, n.d - .003);
     n.s = Math.max(Math.hypot(n.x - n.rx, n.y - n.ry) / LIMIT, n.d);
-    if (n.s >= 1 && !over) { n.torn = true; finish(true); }
+    if (n.s >= 1 && !over) { n.torn = true; confirmModal.classList.remove('open'); finish(true); }
   }
 }
 function drawCarrot(c) {
@@ -427,7 +466,7 @@ cv.onpointerdown = e => {
 };
 cv.onpointermove = pos;
 cv.onpointerup = cv.onpointercancel = () => grab = null;
-btn.onclick = () => over ? reset() : finish(false);
+btn.onclick = () => over ? reset() : openConfirmDialog();
 let last = 0, acc = 0;
 function loop(t) {
   acc += Math.min(50, t - last); last = t;
